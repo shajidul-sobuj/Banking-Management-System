@@ -127,7 +127,7 @@ export default function AccountModal({ open, editingAccount, onClose, onSubmit }
               {!isEditing ? (
                 <>
                   <div className="form-group">
-                    <label htmlFor="accountType">Account Type (OOP Subclass)</label>
+                    <label htmlFor="accountType">Account Type</label>
                     <select
                       id="accountType"
                       name="accountType"
@@ -175,7 +175,7 @@ export default function AccountModal({ open, editingAccount, onClose, onSubmit }
                     <option value="CLOSED">CLOSED (Account deactivated)</option>
                   </select>
                   <span className="form-hint">
-                    Setting status to FROZEN demonstrates custom AccountFrozenException handling.
+                    Frozen or closed accounts cannot perform deposits, withdrawals, or transfers.
                   </span>
                 </div>
               )}

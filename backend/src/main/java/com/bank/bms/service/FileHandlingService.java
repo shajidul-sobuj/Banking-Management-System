@@ -134,7 +134,7 @@ public class FileHandlingService {
     private String buildTextStatement(BankAccount account, List<Transaction> transactions) {
         StringBuilder sb = new StringBuilder();
         sb.append("================================================================================\n");
-        sb.append("                       NEXUSBANK - OFFICIAL ACCOUNT STATEMENT                   \n");
+        sb.append("                    DATTAPARA BANK - OFFICIAL ACCOUNT STATEMENT                 \n");
         sb.append("================================================================================\n");
         sb.append(String.format("Generated At    : %s%n", LocalDateTime.now().format(TS_FORMAT)));
         sb.append(String.format("Account Number  : %s%n", account.getAccountNumber()));

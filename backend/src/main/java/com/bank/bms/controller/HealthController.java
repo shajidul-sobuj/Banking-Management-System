@@ -14,7 +14,7 @@ public class HealthController {
     public ResponseEntity<Map<String, Object>> health() {
         return ResponseEntity.ok(Map.of(
                 "status", "UP",
-                "service", "NexusBank Banking Management System",
+                "service", "Dattapara Bank - Banking Management System",
                 "timestamp", LocalDateTime.now().toString()
         ));
     }

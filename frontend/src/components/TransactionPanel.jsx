@@ -188,7 +188,7 @@ export default function TransactionPanel({
         <div className="card-header">
           <div>
             <h3 className="card-title">Selected Account Rules</h3>
-            <p className="card-subtitle">Polymorphic OOP behavior &amp; Exception guards</p>
+            <p className="card-subtitle">Account limits &amp; transaction policies</p>
           </div>
         </div>
         <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -199,12 +199,10 @@ export default function TransactionPanel({
               </h4>
               <ul>
                 <li>
-                  <strong>Class:</strong>{' '}
-                  <code>
-                    {selectedAccountObj.accountType === 'SAVINGS'
-                      ? 'SavingsAccount'
-                      : 'CurrentAccount'}
-                  </code>
+                  <strong>Account Type:</strong>{' '}
+                  {selectedAccountObj.accountType === 'SAVINGS'
+                    ? 'Savings Account'
+                    : 'Current Account'}
                 </li>
                 <li>
                   <strong>Current Balance:</strong> BDT {formatMoney(selectedAccountObj.balance)}
@@ -222,23 +220,23 @@ export default function TransactionPanel({
               </ul>
             </div>
           ) : (
-            <div className="info-box">Select an account to inspect its OOP policy limits.</div>
+            <div className="info-box">Select an account to view its balance and withdrawal limits.</div>
           )}
 
           <div className="info-box">
-            <h4>Try Triggering Backend Exception Handling</h4>
+            <h4>Account Policy Guidelines</h4>
             <ul>
               <li>
-                Withdraw past the <strong>BDT 500 minimum balance</strong> on a Savings account to see{' '}
-                <code>InsufficientBalanceException</code>.
+                <strong>Savings Accounts</strong> must maintain a minimum balance of{' '}
+                <strong>BDT 500.00</strong> and earn <strong>4.50%</strong> annual interest.
               </li>
               <li>
-                Withdraw into negative balance (up to <strong>-BDT 10,000</strong>) on a Current
-                account to see polymorphic overdraft working.
+                <strong>Current Accounts</strong> include an overdraft facility up to{' '}
+                <strong>BDT 10,000.00</strong> for business flexibility.
               </li>
               <li>
-                Edit an account to <strong>FROZEN</strong> and attempt a deposit to trigger{' '}
-                <code>AccountFrozenException</code>.
+                Transactions are automatically declined on <strong>FROZEN</strong> or{' '}
+                <strong>CLOSED</strong> accounts.
               </li>
             </ul>
           </div>

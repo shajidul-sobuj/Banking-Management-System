@@ -26,18 +26,18 @@ export default function DashboardStats({ summary }) {
       </div>
 
       <div className="stat-card">
-        <div className="stat-label">Account Breakdown (OOP)</div>
+        <div className="stat-label">Account Breakdown</div>
         <div className="stat-value">
           {summary.savingsAccounts} <span style={{ fontSize: 14, fontWeight: 500, color: '#64748b' }}>Sav</span>{' '}
           / {summary.currentAccounts} <span style={{ fontSize: 14, fontWeight: 500, color: '#64748b' }}>Cur</span>
         </div>
-        <div className="stat-sub">SavingsAccount &amp; CurrentAccount subclasses</div>
+        <div className="stat-sub">Savings &amp; Current accounts</div>
       </div>
 
       <div className="stat-card">
         <div className="stat-label">Recorded Transactions</div>
         <div className="stat-value">{summary.totalTransactions}</div>
-        <div className="stat-sub">Persisted in H2 relational database</div>
+        <div className="stat-sub">Total completed transactions</div>
       </div>
     </section>
   );

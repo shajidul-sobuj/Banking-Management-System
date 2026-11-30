@@ -1,4 +1,4 @@
-# NexusBank — Banking Management System (Java OOP + Spring Boot + React)
+# Dattapara Bank — Banking Management System
 
 A full-stack **Banking Management System** built to demonstrate **Java Object-Oriented Programming (OOP)** principles, **Spring Boot REST APIs**, **CRUD operations**, **Global Exception Handling**, **Java File Handling**, **H2 File-Based Database integration**, and a modern **React.js (Vite + HTML5 + CSS3)** web frontend.
 

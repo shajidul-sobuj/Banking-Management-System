@@ -1,10 +1,10 @@
 import React from 'react';
 
 const TABS = [
-  { id: 'accounts', label: 'Accounts (CRUD)' },
+  { id: 'accounts', label: 'Accounts' },
   { id: 'transactions', label: 'Deposit / Withdraw / Transfer' },
   { id: 'history', label: 'Transaction History' },
-  { id: 'logs', label: 'Audit Logs (File I/O)' },
+  { id: 'logs', label: 'Audit Logs' },
 ];
 
 export default function Navbar({ activeTab, onTabChange }) {
@@ -12,10 +12,10 @@ export default function Navbar({ activeTab, onTabChange }) {
     <header className="navbar">
       <div className="navbar-inner">
         <div className="brand">
-          <div className="brand-icon">NB</div>
+          <div className="brand-icon">DB</div>
           <div>
-            <h1>NexusBank</h1>
-            <span>Java OOP Banking Management System</span>
+            <h1>Dattapara Bank</h1>
+            <span>Banking Management System</span>
           </div>
         </div>
 

@@ -80,7 +80,7 @@ export default function AccountList({
               <tr>
                 <th>Account #</th>
                 <th>Account Holder</th>
-                <th>Type &amp; OOP Policy</th>
+                <th>Type &amp; Policy</th>
                 <th>Balance (BDT)</th>
                 <th>Status</th>
                 <th>Actions</th>

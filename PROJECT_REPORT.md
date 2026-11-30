@@ -1,4 +1,4 @@
-# Project Report — Banking Management System (NexusBank)
+# Project Report — Banking Management System (Dattapara Bank)
 
 > **Project Stack:** Java 21 (OOP) · Spring Boot 3.4 · Spring Data JPA · H2 File-Based Database · React.js (Vite) · HTML5 · CSS3
 

@@ -7,11 +7,10 @@ export default function AuditLogViewer({ auditData, onRefresh }) {
     <section className="card">
       <div className="card-header">
         <div>
-          <h2 className="card-title">Server-Side File Handling — Live Audit Log</h2>
+          <h2 className="card-title">System Audit Logs</h2>
           <p className="card-subtitle">
-            Read directly from backend file{' '}
-            <code className="mono">{auditData?.file || 'storage/logs/bank-audit.log'}</code> using
-            Java NIO (<code>java.nio.file.Files</code>)
+            Live activity records stored in{' '}
+            <code className="mono">{auditData?.file || 'storage/logs/bank-audit.log'}</code>
           </p>
         </div>
 
