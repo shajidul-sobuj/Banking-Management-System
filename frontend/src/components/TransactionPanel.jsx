@@ -9,7 +9,7 @@ function formatMoney(value) {
 
 export default function TransactionPanel({
   accounts,
-  recipients,
+  isAdmin,
   preselectedAccount,
   onDeposit,
   onWithdraw,
@@ -22,21 +22,19 @@ export default function TransactionPanel({
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const destinationList = recipients?.length ? recipients : accounts;
-
   useEffect(() => {
     if (preselectedAccount) {
       setAccountNumber(preselectedAccount);
     } else if (accounts.length > 0 && !accountNumber) {
       setAccountNumber(accounts[0].accountNumber);
     }
-    if (destinationList.length > 0 && !toAccountNumber) {
-      const other = destinationList.find(
+    if (isAdmin && accounts.length > 1 && !toAccountNumber) {
+      const other = accounts.find(
         (a) => a.accountNumber !== (preselectedAccount || accounts[0]?.accountNumber)
       );
       if (other) setToAccountNumber(other.accountNumber);
     }
-  }, [accounts, destinationList, preselectedAccount]);
+  }, [accounts, isAdmin, preselectedAccount]);
 
   const selectedAccountObj = accounts.find((a) => a.accountNumber === accountNumber);
 
@@ -52,13 +50,16 @@ export default function TransactionPanel({
       } else {
         await onTransfer({
           fromAccountNumber: accountNumber,
-          toAccountNumber,
+          toAccountNumber: toAccountNumber.trim().toUpperCase(),
           amount: numericAmount,
           description,
         });
       }
       setAmount('');
       setDescription('');
+      if (!isAdmin && mode === 'transfer') {
+        setToAccountNumber('');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -104,7 +105,7 @@ export default function TransactionPanel({
           <form onSubmit={handleSubmit} className="form-grid">
             <div className="form-group full">
               <label htmlFor="srcAcc">
-                {mode === 'transfer' ? 'Source Account (From)' : 'Target Account'}
+                {mode === 'transfer' ? 'From Account' : 'Select Account'}
               </label>
               <select
                 id="srcAcc"
@@ -125,23 +126,40 @@ export default function TransactionPanel({
 
             {mode === 'transfer' && (
               <div className="form-group full">
-                <label htmlFor="destAcc">Destination Account (To)</label>
-                <select
-                  id="destAcc"
-                  className="select"
-                  required
-                  value={toAccountNumber}
-                  onChange={(e) => setToAccountNumber(e.target.value)}
-                >
-                  <option value="">-- Select Recipient Account --</option>
-                  {destinationList
-                    .filter((acc) => acc.accountNumber !== accountNumber)
-                    .map((acc) => (
-                      <option key={acc.accountNumber} value={acc.accountNumber}>
-                        {acc.accountNumber} — {acc.holderName} ({acc.accountType})
-                      </option>
-                    ))}
-                </select>
+                <label htmlFor="destAcc">Recipient Account Number (To)</label>
+                {isAdmin ? (
+                  <select
+                    id="destAcc"
+                    className="select"
+                    required
+                    value={toAccountNumber}
+                    onChange={(e) => setToAccountNumber(e.target.value)}
+                  >
+                    <option value="">-- Select Recipient Account --</option>
+                    {accounts
+                      .filter((acc) => acc.accountNumber !== accountNumber)
+                      .map((acc) => (
+                        <option key={acc.id} value={acc.accountNumber}>
+                          {acc.accountNumber} — {acc.holderName} ({acc.accountType})
+                        </option>
+                      ))}
+                  </select>
+                ) : (
+                  <>
+                    <input
+                      id="destAcc"
+                      type="text"
+                      className="input mono"
+                      required
+                      placeholder="Enter recipient account number (e.g., SAV-123456 or CUR-654321)"
+                      value={toAccountNumber}
+                      onChange={(e) => setToAccountNumber(e.target.value)}
+                    />
+                    <span className="form-hint">
+                      Recipient account number must be a valid Dattapara Bank account.
+                    </span>
+                  </>
+                )}
               </div>
             )}
 
@@ -158,6 +176,12 @@ export default function TransactionPanel({
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
               />
+              {mode === 'transfer' && selectedAccountObj && (
+                <span className="form-hint">
+                  Must be less than or equal to your balance (BDT{' '}
+                  {formatMoney(selectedAccountObj.balance)}).
+                </span>
+              )}
             </div>
 
             <div className="form-group">
@@ -234,12 +258,16 @@ export default function TransactionPanel({
             <h4>Account Policy Guidelines</h4>
             <ul>
               <li>
+                <strong>Transfers</strong> require a valid recipient account number and cannot
+                exceed your current available balance.
+              </li>
+              <li>
                 <strong>Savings Accounts</strong> must maintain a minimum balance of{' '}
                 <strong>BDT 500.00</strong> and earn <strong>4.50%</strong> annual interest.
               </li>
               <li>
                 <strong>Current Accounts</strong> include an overdraft facility up to{' '}
-                <strong>BDT 10,000.00</strong> for business flexibility.
+                <strong>BDT 10,000.00</strong> for withdrawals.
               </li>
               <li>
                 Transactions are automatically declined on <strong>FROZEN</strong> or{' '}

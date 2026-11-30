@@ -21,7 +21,6 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('accounts');
   const [summary, setSummary] = useState(null);
   const [accounts, setAccounts] = useState([]);
-  const [recipients, setRecipients] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [auditData, setAuditData] = useState({ file: 'storage/logs/bank-audit.log', entries: [] });
   const [loading, setLoading] = useState(false);
@@ -41,7 +40,6 @@ export default function App() {
     setUser(null);
     setSummary(null);
     setAccounts([]);
-    setRecipients([]);
     setTransactions([]);
     setAuditData({ file: 'storage/logs/bank-audit.log', entries: [] });
     setActiveTab('accounts');
@@ -71,7 +69,6 @@ export default function App() {
         const requests = [
           bankApi.getSummary(),
           bankApi.getAccounts(),
-          bankApi.getRecipients(),
           bankApi.getAllTransactions(),
         ];
         if (isAdmin) {
@@ -81,10 +78,9 @@ export default function App() {
         const results = await Promise.all(requests);
         setSummary(results[0]);
         setAccounts(results[1]);
-        setRecipients(results[2]);
-        setTransactions(results[3]);
-        if (isAdmin && results[4]) {
-          setAuditData(results[4]);
+        setTransactions(results[2]);
+        if (isAdmin && results[3]) {
+          setAuditData(results[3]);
         }
       } catch (err) {
         if (err.status === 401) {
@@ -354,7 +350,7 @@ export default function App() {
         {activeTab === 'transactions' && (
           <TransactionPanel
             accounts={accounts}
-            recipients={recipients}
+            isAdmin={isAdmin}
             preselectedAccount={preselectedAccount}
             onDeposit={handleDeposit}
             onWithdraw={handleWithdraw}

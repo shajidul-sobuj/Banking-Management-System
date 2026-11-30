@@ -79,14 +79,14 @@ export default function AuthPage({ onLogin, onRegister, alert, onClearAlert }) {
               className={mode === 'login' ? 'active' : ''}
               onClick={() => setMode('login')}
             >
-              Sign In
+              Login
             </button>
             <button
               type="button"
               className={mode === 'register' ? 'active' : ''}
               onClick={() => setMode('register')}
             >
-              Register Customer
+              Sign Up
             </button>
           </div>
 

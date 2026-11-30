@@ -222,8 +222,19 @@ public class BankService {
         BankAccount source = findByAccountNumberOrThrow(request.fromAccountNumber());
         ensureCanAccess(source, actor); // Customers may only transfer OUT of their own account
 
-        BankAccount destination = findByAccountNumberOrThrow(request.toAccountNumber());
+        String destNum = request.toAccountNumber().trim().toUpperCase();
+        BankAccount destination = accountRepository.findByAccountNumber(destNum)
+                .orElseThrow(() -> new AccountNotFoundException(
+                        "Invalid recipient account number '" + destNum + "'. Please verify the account number and try again."
+                ));
+
         BigDecimal amount = request.amount().setScale(2, RoundingMode.HALF_UP);
+        if (amount.compareTo(source.getBalance()) > 0) {
+            throw new com.bank.bms.exception.InsufficientBalanceException(
+                    String.format("Insufficient balance. Transfer amount (BDT %.2f) must be less than or equal to your current balance (BDT %.2f).",
+                            amount, source.getBalance())
+            );
+        }
 
         source.withdraw(amount);
         destination.deposit(amount);

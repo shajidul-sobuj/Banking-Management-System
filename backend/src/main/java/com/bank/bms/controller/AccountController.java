@@ -45,7 +45,8 @@ public class AccountController {
     @GetMapping("/recipients")
     public ResponseEntity<List<RecipientAccountResponse>> getRecipients(
             @RequestHeader(value = "Authorization", required = false) String authHeader) {
-        authService.authenticate(authHeader);
+        AppUser actor = authService.authenticate(authHeader);
+        authService.requireAdmin(actor);
         return ResponseEntity.ok(bankService.getTransferRecipients());
     }
 

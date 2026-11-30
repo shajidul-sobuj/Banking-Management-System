@@ -85,11 +85,22 @@ class BankServiceTest {
                 current.accountNumber(), new BigDecimal("3000.00"), "Overdraft withdrawal"), admin);
         assertEquals(new BigDecimal("-2000.00"), overdraftTx.balanceAfter());
 
-        // Customer CAN transfer from own account to Karim's account
+        // Customer CAN transfer from own account to Karim's valid account (<= balance)
         List<TransactionResponse> transferTxs = bankService.transferForUser(new TransferRequest(
                 savings.accountNumber(), current.accountNumber(), new BigDecimal("500.00"), "Payment"), customer);
         assertEquals(2, transferTxs.size());
         assertEquals(new BigDecimal("1500.00"), transferTxs.get(0).balanceAfter());
+
+        // Transferring MORE than current balance must fail (even on CurrentAccount)
+        assertThrows(InsufficientBalanceException.class, () ->
+                bankService.transferForUser(new TransferRequest(
+                        savings.accountNumber(), current.accountNumber(), new BigDecimal("1600.00"), "Too much"), customer));
+
+        // Transferring to an invalid/non-existent account number must fail with clear message
+        AccountNotFoundException invalidDestEx = assertThrows(AccountNotFoundException.class, () ->
+                bankService.transferForUser(new TransferRequest(
+                        savings.accountNumber(), "SAV-000000", new BigDecimal("100.00"), "Invalid acc"), customer));
+        assertTrue(invalidDestEx.getMessage().contains("Invalid recipient account number"));
 
         // Polymorphism check 3: Admin applies interest to Savings (4.5%) but Current throws
         AccountResponse afterInterest = bankService.applyInterestForUser(savings.id(), admin);
