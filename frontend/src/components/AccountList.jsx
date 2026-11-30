@@ -20,6 +20,13 @@ export default function AccountList({
 }) {
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('ALL');
+  const [copiedAcc, setCopiedAcc] = useState('');
+
+  const handleCopy = (accNumber) => {
+    navigator.clipboard?.writeText(accNumber);
+    setCopiedAcc(accNumber);
+    setTimeout(() => setCopiedAcc(''), 1800);
+  };
 
   const filtered = useMemo(() => {
     return accounts.filter((acc) => {
@@ -43,8 +50,8 @@ export default function AccountList({
           </h2>
           <p className="card-subtitle">
             {isAdmin
-              ? 'Manage all Savings & Current accounts — Create, Update, Freeze, Credit Interest, Export & Delete'
-              : 'View your balances, open additional accounts, make transactions, and download statements'}
+              ? 'Manage all customer accounts, freeze/activate status, credit interest, and export statements'
+              : 'Your personal Dattapara Bank account cards, balances, and instant statements'}
           </p>
         </div>
 
@@ -74,14 +81,112 @@ export default function AccountList({
         </div>
       </div>
 
-      <div className="table-wrap">
-        {loading ? (
-          <div className="empty-state">Loading accounts...</div>
-        ) : filtered.length === 0 ? (
-          <div className="empty-state">
-            No bank accounts found. Click <strong>+ {isAdmin ? 'New Account' : 'Open Account'}</strong> to get started.
-          </div>
-        ) : (
+      {loading ? (
+        <div className="empty-state">Loading accounts...</div>
+      ) : filtered.length === 0 ? (
+        <div className="empty-state">
+          No bank accounts found. Click{' '}
+          <strong>+ {isAdmin ? 'New Account' : 'Open Account'}</strong> to get started.
+        </div>
+      ) : !isAdmin ? (
+        /* Customer Card Layout */
+        <div className="account-cards-grid">
+          {filtered.map((acc) => (
+            <article key={acc.id} className="bank-card">
+              <div
+                className={`bank-card-top ${
+                  acc.accountType === 'SAVINGS' ? 'bank-card-savings' : 'bank-card-current'
+                }`}
+              >
+                <div className="bank-card-row">
+                  <span className="badge badge-glass">{acc.accountType} ACCOUNT</span>
+                  <span
+                    className={`badge ${
+                      acc.status === 'ACTIVE'
+                        ? 'badge-active'
+                        : acc.status === 'FROZEN'
+                        ? 'badge-frozen'
+                        : 'badge-closed'
+                    }`}
+                  >
+                    {acc.status}
+                  </span>
+                </div>
+
+                <div className="bank-card-num-wrap">
+                  <span className="bank-card-num mono">{acc.accountNumber}</span>
+                  <button
+                    type="button"
+                    className="copy-btn"
+                    onClick={() => handleCopy(acc.accountNumber)}
+                  >
+                    {copiedAcc === acc.accountNumber ? 'Copied!' : 'Copy'}
+                  </button>
+                </div>
+
+                <div className="bank-card-balance-label">Current Balance</div>
+                <div className="bank-card-balance mono">BDT {formatMoney(acc.balance)}</div>
+              </div>
+
+              <div className="bank-card-body">
+                <div className="bank-card-meta">
+                  <div className="meta-item">
+                    <span>Account Holder</span>
+                    <strong>{acc.holderName}</strong>
+                  </div>
+                  <div className="meta-item">
+                    <span>Max Withdrawable</span>
+                    <strong className="mono">BDT {formatMoney(acc.availableWithdrawalLimit)}</strong>
+                  </div>
+                  <div className="meta-item">
+                    <span>Email</span>
+                    <strong>{acc.email}</strong>
+                  </div>
+                  <div className="meta-item">
+                    <span>Phone</span>
+                    <strong>{acc.phone}</strong>
+                  </div>
+                </div>
+
+                <div className="bank-card-policy">{acc.policyDescription}</div>
+              </div>
+
+              <div className="bank-card-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => onQuickTransact(acc.accountNumber)}
+                >
+                  Deposit / Transfer
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => onEditClick(acc)}
+                >
+                  Edit Info
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => onDownloadStatement(acc, 'txt')}
+                >
+                  TXT
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => onDownloadStatement(acc, 'csv')}
+                >
+                  CSV
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        /* Admin Directory Table */
+        <div className="table-wrap">
           <table>
             <thead>
               <tr>
@@ -96,8 +201,16 @@ export default function AccountList({
             <tbody>
               {filtered.map((acc) => (
                 <tr key={acc.id}>
-                  <td className="mono" style={{ fontWeight: 600 }}>
+                  <td className="mono" style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
                     {acc.accountNumber}
+                    <button
+                      type="button"
+                      className="copy-btn-subtle"
+                      onClick={() => handleCopy(acc.accountNumber)}
+                      title="Copy account number"
+                    >
+                      {copiedAcc === acc.accountNumber ? '✓' : 'Copy'}
+                    </button>
                   </td>
                   <td>
                     <div style={{ fontWeight: 600 }}>{acc.holderName}</div>
@@ -119,9 +232,7 @@ export default function AccountList({
                   </td>
                   <td>
                     <div
-                      className={`mono ${
-                        Number(acc.balance) < 0 ? 'amount-neg' : ''
-                      }`}
+                      className={`mono ${Number(acc.balance) < 0 ? 'amount-neg' : ''}`}
                       style={{ fontWeight: 700 }}
                     >
                       {formatMoney(acc.balance)}
@@ -147,7 +258,7 @@ export default function AccountList({
                     <div className="actions-cell">
                       <button
                         type="button"
-                        className="btn btn-secondary btn-sm"
+                        className="btn btn-primary btn-sm"
                         onClick={() => onQuickTransact(acc.accountNumber)}
                       >
                         Transact
@@ -159,7 +270,7 @@ export default function AccountList({
                       >
                         Edit
                       </button>
-                      {isAdmin && acc.accountType === 'SAVINGS' && (
+                      {acc.accountType === 'SAVINGS' && (
                         <button
                           type="button"
                           className="btn btn-secondary btn-sm"
@@ -175,7 +286,6 @@ export default function AccountList({
                         type="button"
                         className="btn btn-secondary btn-sm"
                         onClick={() => onDownloadStatement(acc, 'txt')}
-                        title="Export statement as TXT file"
                       >
                         TXT
                       </button>
@@ -183,27 +293,24 @@ export default function AccountList({
                         type="button"
                         className="btn btn-secondary btn-sm"
                         onClick={() => onDownloadStatement(acc, 'csv')}
-                        title="Export statement as CSV file"
                       >
                         CSV
                       </button>
-                      {isAdmin && (
-                        <button
-                          type="button"
-                          className="btn btn-danger-outline btn-sm"
-                          onClick={() => onDeleteClick(acc)}
-                        >
-                          Delete
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        className="btn btn-danger-outline btn-sm"
+                        onClick={() => onDeleteClick(acc)}
+                      >
+                        Delete
+                      </button>
                     </div>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        )}
-      </div>
+        </div>
+      )}
     </section>
   );
 }

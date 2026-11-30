@@ -35,6 +35,13 @@ export default function App() {
     setAlert({ type, title, message });
   };
 
+  useEffect(() => {
+    if (alert?.type === 'success') {
+      const timer = setTimeout(() => setAlert(null), 5500);
+      return () => clearTimeout(timer);
+    }
+  }, [alert]);
+
   const handleLogout = useCallback(() => {
     clearStoredToken();
     setUser(null);
@@ -331,7 +338,7 @@ export default function App() {
           </div>
         )}
 
-        <DashboardStats summary={summary} />
+        <DashboardStats summary={summary} isAdmin={isAdmin} />
 
         {activeTab === 'accounts' && (
           <AccountList

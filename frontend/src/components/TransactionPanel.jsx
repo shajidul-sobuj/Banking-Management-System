@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 
+const QUICK_AMOUNTS = [500, 1000, 2500, 5000, 10000];
+
 function formatMoney(value) {
   return new Intl.NumberFormat('en-US', {
     minimumFractionDigits: 2,
@@ -72,7 +74,7 @@ export default function TransactionPanel({
           <div>
             <h2 className="card-title">Perform Banking Transaction</h2>
             <p className="card-subtitle">
-              Real-time Deposit, Withdrawal, and Inter-Account Fund Transfer
+              Real-time Deposit, Withdrawal, and Fund Transfer
             </p>
           </div>
         </div>
@@ -81,24 +83,24 @@ export default function TransactionPanel({
           <div className="segmented" role="tablist">
             <button
               type="button"
-              className={mode === 'deposit' ? 'active' : ''}
+              className={mode === 'deposit' ? 'active seg-deposit' : ''}
               onClick={() => setMode('deposit')}
             >
-              Deposit
+              &#8595; Deposit
             </button>
             <button
               type="button"
-              className={mode === 'withdraw' ? 'active' : ''}
+              className={mode === 'withdraw' ? 'active seg-withdraw' : ''}
               onClick={() => setMode('withdraw')}
             >
-              Withdraw
+              &#8593; Withdraw
             </button>
             <button
               type="button"
-              className={mode === 'transfer' ? 'active' : ''}
+              className={mode === 'transfer' ? 'active seg-transfer' : ''}
               onClick={() => setMode('transfer')}
             >
-              Transfer
+              &#8644; Transfer
             </button>
           </div>
 
@@ -151,12 +153,12 @@ export default function TransactionPanel({
                       type="text"
                       className="input mono"
                       required
-                      placeholder="Enter recipient account number (e.g., SAV-123456 or CUR-654321)"
+                      placeholder="Enter recipient account number (e.g., SAV-123456)"
                       value={toAccountNumber}
                       onChange={(e) => setToAccountNumber(e.target.value)}
                     />
                     <span className="form-hint">
-                      Recipient account number must be a valid Dattapara Bank account.
+                      Enter a valid Dattapara Bank recipient account number.
                     </span>
                   </>
                 )}
@@ -171,35 +173,52 @@ export default function TransactionPanel({
                 step="0.01"
                 min="0.01"
                 required
-                className="input"
-                placeholder="e.g., 2500.00"
+                className="input mono"
+                placeholder="0.00"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
               />
-              {mode === 'transfer' && selectedAccountObj && (
-                <span className="form-hint">
-                  Must be less than or equal to your balance (BDT{' '}
-                  {formatMoney(selectedAccountObj.balance)}).
-                </span>
-              )}
+              <div className="quick-amounts">
+                {QUICK_AMOUNTS.map((val) => (
+                  <button
+                    key={val}
+                    type="button"
+                    className="quick-chip"
+                    onClick={() => setAmount(String(val))}
+                  >
+                    {val.toLocaleString()}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="form-group">
-              <label htmlFor="txDesc">Description / Reference Note</label>
+              <label htmlFor="txDesc">Reference Note (Optional)</label>
               <input
                 id="txDesc"
                 type="text"
                 className="input"
-                placeholder="Optional note (e.g., Tuition fee)"
+                placeholder="e.g., Tuition fee, Rent, Salary"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               />
+              {mode === 'transfer' && selectedAccountObj && (
+                <span className="form-hint">
+                  Max transferable: BDT {formatMoney(selectedAccountObj.balance)}
+                </span>
+              )}
             </div>
 
-            <div className="form-group full">
+            <div className="form-group full" style={{ marginTop: 4 }}>
               <button
                 type="submit"
-                className={`btn ${mode === 'deposit' ? 'btn-success' : 'btn-primary'}`}
+                className={`btn ${
+                  mode === 'deposit'
+                    ? 'btn-success'
+                    : mode === 'transfer'
+                    ? 'btn-accent'
+                    : 'btn-primary'
+                }`}
                 disabled={submitting || accounts.length === 0}
               >
                 {submitting
@@ -208,7 +227,7 @@ export default function TransactionPanel({
                   ? 'Confirm Deposit'
                   : mode === 'withdraw'
                   ? 'Confirm Withdrawal'
-                  : 'Execute Transfer'}
+                  : 'Send Fund Transfer'}
               </button>
             </div>
           </form>
@@ -218,51 +237,38 @@ export default function TransactionPanel({
       <aside className="card">
         <div className="card-header">
           <div>
-            <h3 className="card-title">Selected Account Rules</h3>
-            <p className="card-subtitle">Account limits &amp; transaction policies</p>
+            <h3 className="card-title">Account Summary</h3>
+            <p className="card-subtitle">Live balance &amp; transaction limits</p>
           </div>
         </div>
         <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {selectedAccountObj ? (
-            <div className="info-box">
-              <h4>
-                {selectedAccountObj.holderName} ({selectedAccountObj.accountNumber})
-              </h4>
-              <ul>
-                <li>
-                  <strong>Account Type:</strong>{' '}
-                  {selectedAccountObj.accountType === 'SAVINGS'
-                    ? 'Savings Account'
-                    : 'Current Account'}
-                </li>
-                <li>
-                  <strong>Current Balance:</strong> BDT {formatMoney(selectedAccountObj.balance)}
-                </li>
-                <li>
-                  <strong>Max Withdrawable:</strong> BDT{' '}
-                  {formatMoney(selectedAccountObj.availableWithdrawalLimit)}
-                </li>
-                <li>
-                  <strong>Policy:</strong> {selectedAccountObj.policyDescription}
-                </li>
-                <li>
-                  <strong>Status:</strong> {selectedAccountObj.status}
-                </li>
-              </ul>
+            <div className="mini-account-banner">
+              <div className="bank-card-row">
+                <span className="mini-label">{selectedAccountObj.accountType} Account</span>
+                <span className="badge badge-glass">{selectedAccountObj.status}</span>
+              </div>
+              <div className="mini-balance mono">
+                BDT {formatMoney(selectedAccountObj.balance)}
+              </div>
+              <div className="mini-row">
+                <span className="mono">{selectedAccountObj.accountNumber}</span>
+                <span>Max Withdraw: BDT {formatMoney(selectedAccountObj.availableWithdrawalLimit)}</span>
+              </div>
             </div>
           ) : (
-            <div className="info-box">Select an account to view its balance and withdrawal limits.</div>
+            <div className="info-box">Select an account to view its balance and limits.</div>
           )}
 
           <div className="info-box">
-            <h4>Account Policy Guidelines</h4>
+            <h4>Transaction Policy Guidelines</h4>
             <ul>
               <li>
-                <strong>Transfers</strong> require a valid recipient account number and cannot
-                exceed your current available balance.
+                <strong>Transfers</strong> require a valid recipient account number and must be less
+                than or equal to your current balance.
               </li>
               <li>
-                <strong>Savings Accounts</strong> must maintain a minimum balance of{' '}
+                <strong>Savings Accounts</strong> maintain a minimum balance of{' '}
                 <strong>BDT 500.00</strong> and earn <strong>4.50%</strong> annual interest.
               </li>
               <li>
@@ -270,8 +276,7 @@ export default function TransactionPanel({
                 <strong>BDT 10,000.00</strong> for withdrawals.
               </li>
               <li>
-                Transactions are automatically declined on <strong>FROZEN</strong> or{' '}
-                <strong>CLOSED</strong> accounts.
+                <strong>Frozen</strong> or <strong>Closed</strong> accounts cannot transact.
               </li>
             </ul>
           </div>

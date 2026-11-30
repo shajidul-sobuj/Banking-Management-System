@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 export default function AuthPage({ onLogin, onRegister, alert, onClearAlert }) {
   const [mode, setMode] = useState('login');
   const [submitting, setSubmitting] = useState(false);
+  const [showPass, setShowPass] = useState(false);
 
   const [loginForm, setLoginForm] = useState({
     email: '',
@@ -48,14 +49,49 @@ export default function AuthPage({ onLogin, onRegister, alert, onClearAlert }) {
 
   return (
     <div className="auth-page">
-      <div className="auth-card">
-        <div className="auth-header">
-          <div className="auth-logo">DB</div>
-          <h1>Dattapara Bank</h1>
-          <p>Online Banking &amp; Account Management Portal</p>
-        </div>
+      <div className="auth-shell">
+        <aside className="auth-showcase">
+          <div>
+            <div className="auth-logo">DB</div>
+            <h1>Dattapara Bank</h1>
+            <p>
+              Modern digital banking for everyday deposits, instant fund transfers, and complete
+              account control.
+            </p>
+
+            <ul className="auth-features">
+              <li>
+                <span className="auth-check">&#10003;</span>
+                Instant Savings &amp; Current account opening
+              </li>
+              <li>
+                <span className="auth-check">&#10003;</span>
+                Real-time Deposit, Withdrawal &amp; Verified Transfers
+              </li>
+              <li>
+                <span className="auth-check">&#10003;</span>
+                Downloadable TXT &amp; CSV account statements
+              </li>
+              <li>
+                <span className="auth-check">&#10003;</span>
+                Dedicated Customer &amp; Administrator portals
+              </li>
+            </ul>
+          </div>
+
+          <div className="auth-foot">&copy; {new Date().getFullYear()} Dattapara Bank Ltd.</div>
+        </aside>
 
         <div className="auth-body">
+          <h2 className="auth-body-title">
+            {mode === 'login' ? 'Welcome back' : 'Open your account'}
+          </h2>
+          <p className="auth-body-sub">
+            {mode === 'login'
+              ? 'Sign in with your Customer or Admin credentials'
+              : 'Register as a new Dattapara Bank customer in seconds'}
+          </p>
+
           {alert && (
             <div className={`alert ${alert.type === 'success' ? 'alert-success' : 'alert-error'}`}>
               <div>
@@ -108,33 +144,42 @@ export default function AuthPage({ onLogin, onRegister, alert, onClearAlert }) {
 
                 <div className="form-group full">
                   <label htmlFor="loginPassword">Password</label>
-                  <input
-                    id="loginPassword"
-                    type="password"
-                    className="input"
-                    required
-                    placeholder="Enter your password"
-                    value={loginForm.password}
-                    onChange={(e) => setLoginForm((p) => ({ ...p, password: e.target.value }))}
-                  />
+                  <div className="input-wrap">
+                    <input
+                      id="loginPassword"
+                      type={showPass ? 'text' : 'password'}
+                      className="input"
+                      required
+                      placeholder="Enter your password"
+                      value={loginForm.password}
+                      onChange={(e) => setLoginForm((p) => ({ ...p, password: e.target.value }))}
+                    />
+                    <button
+                      type="button"
+                      className="input-toggle"
+                      onClick={() => setShowPass((v) => !v)}
+                    >
+                      {showPass ? 'Hide' : 'Show'}
+                    </button>
+                  </div>
                 </div>
 
                 <div className="form-group full">
                   <button type="submit" className="btn btn-primary" disabled={submitting}>
-                    {submitting ? 'Signing In...' : 'Sign In to Dattapara Bank'}
+                    {submitting ? 'Signing In...' : 'Login to Dattapara Bank'}
                   </button>
                 </div>
               </form>
 
               <div className="demo-box">
-                <div className="demo-title">Quick Demo Access</div>
+                <div className="demo-title">Quick Demo Credentials</div>
                 <div className="demo-grid">
                   <button
                     type="button"
                     className="demo-btn"
                     onClick={() => fillDemo('admin@dattaparabank.com', 'admin123')}
                   >
-                    <strong>Admin Login</strong>
+                    <strong>Admin Portal</strong>
                     <span className="mono">admin@dattaparabank.com</span>
                     <span className="mono">Pass: admin123</span>
                   </button>
@@ -143,7 +188,7 @@ export default function AuthPage({ onLogin, onRegister, alert, onClearAlert }) {
                     className="demo-btn"
                     onClick={() => fillDemo('tanvir.ahmed@example.com', 'user123')}
                   >
-                    <strong>Customer Login</strong>
+                    <strong>Customer Portal</strong>
                     <span className="mono">tanvir.ahmed@example.com</span>
                     <span className="mono">Pass: user123</span>
                   </button>
@@ -191,20 +236,29 @@ export default function AuthPage({ onLogin, onRegister, alert, onClearAlert }) {
 
               <div className="form-group full">
                 <label htmlFor="regPassword">Password</label>
-                <input
-                  id="regPassword"
-                  type="password"
-                  minLength={6}
-                  className="input"
-                  required
-                  placeholder="Minimum 6 characters"
-                  value={regForm.password}
-                  onChange={(e) => setRegForm((p) => ({ ...p, password: e.target.value }))}
-                />
+                <div className="input-wrap">
+                  <input
+                    id="regPassword"
+                    type={showPass ? 'text' : 'password'}
+                    minLength={6}
+                    className="input"
+                    required
+                    placeholder="Minimum 6 characters"
+                    value={regForm.password}
+                    onChange={(e) => setRegForm((p) => ({ ...p, password: e.target.value }))}
+                  />
+                  <button
+                    type="button"
+                    className="input-toggle"
+                    onClick={() => setShowPass((v) => !v)}
+                  >
+                    {showPass ? 'Hide' : 'Show'}
+                  </button>
+                </div>
               </div>
 
               <div className="form-group">
-                <label htmlFor="regType">First Account Type</label>
+                <label htmlFor="regType">Account Type</label>
                 <select
                   id="regType"
                   className="select"
