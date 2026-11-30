@@ -2,7 +2,7 @@ package com.bank.bms.service;
 
 import com.bank.bms.dto.*;
 import com.bank.bms.exception.AccountNotFoundException;
-import com.bank.bms.exception.DuplicateEmailException;
+import com.bank.bms.exception.ForbiddenAccessException;
 import com.bank.bms.exception.InvalidAmountException;
 import com.bank.bms.model.*;
 import com.bank.bms.repository.BankAccountRepository;
@@ -35,11 +35,10 @@ public class BankService {
     // ==================== CRUD OPERATIONS ====================
 
     @Transactional
-    public AccountResponse createAccount(CreateAccountRequest request) {
-        String normalizedEmail = request.email().trim().toLowerCase();
-        if (accountRepository.existsByEmailIgnoreCase(normalizedEmail)) {
-            throw new DuplicateEmailException("An account with email '" + normalizedEmail + "' already exists.");
-        }
+    public AccountResponse createAccountForUser(CreateAccountRequest request, AppUser actor) {
+        String effectiveEmail = (actor != null && actor.getRole() == Role.USER)
+                ? actor.getEmail().trim().toLowerCase()
+                : request.email().trim().toLowerCase();
 
         BigDecimal initialDeposit = request.initialDeposit().setScale(2, RoundingMode.HALF_UP);
         if (request.accountType() == AccountType.SAVINGS
@@ -52,12 +51,11 @@ public class BankService {
 
         String accountNumber = generateUniqueAccountNumber(request.accountType());
 
-        // Polymorphic instantiation based on AccountType
         BankAccount account = switch (request.accountType()) {
             case SAVINGS -> new SavingsAccount(
-                    accountNumber, request.holderName().trim(), normalizedEmail, request.phone().trim(), initialDeposit);
+                    accountNumber, request.holderName().trim(), effectiveEmail, request.phone().trim(), initialDeposit);
             case CURRENT -> new CurrentAccount(
-                    accountNumber, request.holderName().trim(), normalizedEmail, request.phone().trim(), initialDeposit);
+                    accountNumber, request.holderName().trim(), effectiveEmail, request.phone().trim(), initialDeposit);
         };
 
         BankAccount saved = accountRepository.save(account);
@@ -75,58 +73,72 @@ public class BankService {
             transactionRepository.save(openingTx);
         }
 
+        String actorTag = actor != null ? actor.getRole() + ":" + actor.getEmail() : "SYSTEM";
         fileHandlingService.appendAuditLog("ACCOUNT_CREATED",
-                String.format("Acc=%s | Type=%s | Holder=%s | InitialBalance=%.2f",
-                        saved.getAccountNumber(), saved.getAccountType(), saved.getHolderName(), saved.getBalance()));
+                String.format("By=%s | Acc=%s | Type=%s | Holder=%s | InitialBalance=%.2f",
+                        actorTag, saved.getAccountNumber(), saved.getAccountType(), saved.getHolderName(), saved.getBalance()));
 
         return AccountResponse.from(saved);
     }
 
     @Transactional(readOnly = true)
-    public List<AccountResponse> getAllAccounts() {
-        return accountRepository.findAllByOrderByCreatedAtDesc()
+    public List<AccountResponse> getAccountsForUser(AppUser actor) {
+        List<BankAccount> list = isAdmin(actor)
+                ? accountRepository.findAllByOrderByCreatedAtDesc()
+                : accountRepository.findByEmailIgnoreCaseOrderByCreatedAtDesc(actor.getEmail());
+
+        return list.stream().map(AccountResponse::from).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<RecipientAccountResponse> getTransferRecipients() {
+        return accountRepository.findByStatusOrderByHolderNameAsc(AccountStatus.ACTIVE)
                 .stream()
-                .map(AccountResponse::from)
+                .map(RecipientAccountResponse::from)
                 .toList();
     }
 
     @Transactional(readOnly = true)
-    public AccountResponse getAccountById(Long id) {
+    public AccountResponse getAccountByIdForUser(Long id, AppUser actor) {
         BankAccount account = findAccountOrThrow(id);
+        ensureCanAccess(account, actor);
         return AccountResponse.from(account);
     }
 
     @Transactional(readOnly = true)
-    public AccountResponse getAccountByNumber(String accountNumber) {
+    public AccountResponse getAccountByNumberForUser(String accountNumber, AppUser actor) {
         BankAccount account = findByAccountNumberOrThrow(accountNumber);
+        ensureCanAccess(account, actor);
         return AccountResponse.from(account);
     }
 
     @Transactional
-    public AccountResponse updateAccount(Long id, UpdateAccountRequest request) {
+    public AccountResponse updateAccountForUser(Long id, UpdateAccountRequest request, AppUser actor) {
         BankAccount account = findAccountOrThrow(id);
-        String normalizedEmail = request.email().trim().toLowerCase();
-
-        if (accountRepository.existsByEmailIgnoreCaseAndIdNot(normalizedEmail, id)) {
-            throw new DuplicateEmailException("Another account already uses email '" + normalizedEmail + "'.");
-        }
+        ensureCanAccess(account, actor);
 
         account.setHolderName(request.holderName().trim());
-        account.setEmail(normalizedEmail);
         account.setPhone(request.phone().trim());
-        account.setStatus(request.status());
+
+        if (isAdmin(actor)) {
+            account.setEmail(request.email().trim().toLowerCase());
+            account.setStatus(request.status());
+        } else if (request.status() != null && request.status() != account.getStatus()) {
+            throw new ForbiddenAccessException("Only administrators can change account status.");
+        }
 
         BankAccount updated = accountRepository.save(account);
 
         fileHandlingService.appendAuditLog("ACCOUNT_UPDATED",
-                String.format("Acc=%s | Holder=%s | Status=%s",
-                        updated.getAccountNumber(), updated.getHolderName(), updated.getStatus()));
+                String.format("By=%s | Acc=%s | Holder=%s | Status=%s",
+                        actor.getEmail(), updated.getAccountNumber(), updated.getHolderName(), updated.getStatus()));
 
         return AccountResponse.from(updated);
     }
 
     @Transactional
-    public void deleteAccount(Long id) {
+    public void deleteAccountForUser(Long id, AppUser actor) {
+        requireAdmin(actor, "Only administrators can delete bank accounts.");
         BankAccount account = findAccountOrThrow(id);
         String accNum = account.getAccountNumber();
         String holder = account.getHolderName();
@@ -134,16 +146,17 @@ public class BankService {
         accountRepository.delete(account);
 
         fileHandlingService.appendAuditLog("ACCOUNT_DELETED",
-                String.format("Acc=%s | Holder=%s", accNum, holder));
+                String.format("By=%s | Acc=%s | Holder=%s", actor.getEmail(), accNum, holder));
     }
 
     // ==================== BANKING TRANSACTIONS ====================
 
     @Transactional
-    public TransactionResponse deposit(TransactionRequest request) {
+    public TransactionResponse depositForUser(TransactionRequest request, AppUser actor) {
         BankAccount account = findByAccountNumberOrThrow(request.accountNumber());
-        BigDecimal amount = request.amount().setScale(2, RoundingMode.HALF_UP);
+        ensureCanAccess(account, actor);
 
+        BigDecimal amount = request.amount().setScale(2, RoundingMode.HALF_UP);
         account.deposit(amount);
         accountRepository.save(account);
 
@@ -161,19 +174,20 @@ public class BankService {
                 null
         ));
 
+        String actorTag = actor != null ? actor.getEmail() : "SYSTEM";
         fileHandlingService.appendAuditLog("DEPOSIT",
-                String.format("Acc=%s | Amount=+%.2f | NewBalance=%.2f | Ref=%s",
-                        account.getAccountNumber(), amount, account.getBalance(), tx.getReferenceCode()));
+                String.format("By=%s | Acc=%s | Amount=+%.2f | NewBalance=%.2f | Ref=%s",
+                        actorTag, account.getAccountNumber(), amount, account.getBalance(), tx.getReferenceCode()));
 
         return TransactionResponse.from(tx);
     }
 
     @Transactional
-    public TransactionResponse withdraw(TransactionRequest request) {
+    public TransactionResponse withdrawForUser(TransactionRequest request, AppUser actor) {
         BankAccount account = findByAccountNumberOrThrow(request.accountNumber());
-        BigDecimal amount = request.amount().setScale(2, RoundingMode.HALF_UP);
+        ensureCanAccess(account, actor);
 
-        // Polymorphic call: SavingsAccount enforces min balance, CurrentAccount allows overdraft
+        BigDecimal amount = request.amount().setScale(2, RoundingMode.HALF_UP);
         account.withdraw(amount);
         accountRepository.save(account);
 
@@ -191,24 +205,26 @@ public class BankService {
                 null
         ));
 
+        String actorTag = actor != null ? actor.getEmail() : "SYSTEM";
         fileHandlingService.appendAuditLog("WITHDRAWAL",
-                String.format("Acc=%s | Amount=-%.2f | NewBalance=%.2f | Ref=%s",
-                        account.getAccountNumber(), amount, account.getBalance(), tx.getReferenceCode()));
+                String.format("By=%s | Acc=%s | Amount=-%.2f | NewBalance=%.2f | Ref=%s",
+                        actorTag, account.getAccountNumber(), amount, account.getBalance(), tx.getReferenceCode()));
 
         return TransactionResponse.from(tx);
     }
 
     @Transactional
-    public List<TransactionResponse> transfer(TransferRequest request) {
+    public List<TransactionResponse> transferForUser(TransferRequest request, AppUser actor) {
         if (request.fromAccountNumber().trim().equalsIgnoreCase(request.toAccountNumber().trim())) {
             throw new InvalidAmountException("Source and destination accounts cannot be the same.");
         }
 
         BankAccount source = findByAccountNumberOrThrow(request.fromAccountNumber());
+        ensureCanAccess(source, actor); // Customers may only transfer OUT of their own account
+
         BankAccount destination = findByAccountNumberOrThrow(request.toAccountNumber());
         BigDecimal amount = request.amount().setScale(2, RoundingMode.HALF_UP);
 
-        // Polymorphic withdraw & deposit
         source.withdraw(amount);
         destination.deposit(amount);
 
@@ -239,15 +255,17 @@ public class BankService {
                 source.getAccountNumber()
         ));
 
+        String actorTag = actor != null ? actor.getEmail() : "SYSTEM";
         fileHandlingService.appendAuditLog("TRANSFER",
-                String.format("From=%s -> To=%s | Amount=%.2f | RefOut=%s",
-                        source.getAccountNumber(), destination.getAccountNumber(), amount, outTx.getReferenceCode()));
+                String.format("By=%s | From=%s -> To=%s | Amount=%.2f | RefOut=%s",
+                        actorTag, source.getAccountNumber(), destination.getAccountNumber(), amount, outTx.getReferenceCode()));
 
         return List.of(TransactionResponse.from(outTx), TransactionResponse.from(inTx));
     }
 
     @Transactional
-    public AccountResponse applyInterest(Long id) {
+    public AccountResponse applyInterestForUser(Long id, AppUser actor) {
+        requireAdmin(actor, "Only administrators can apply annual interest.");
         BankAccount account = findAccountOrThrow(id);
         BigDecimal interest = account.calculateInterest();
 
@@ -271,8 +289,8 @@ public class BankService {
         ));
 
         fileHandlingService.appendAuditLog("INTEREST_CREDIT",
-                String.format("Acc=%s | Interest=+%.2f | NewBalance=%.2f | Ref=%s",
-                        updated.getAccountNumber(), interest, updated.getBalance(), tx.getReferenceCode()));
+                String.format("By=%s | Acc=%s | Interest=+%.2f | NewBalance=%.2f | Ref=%s",
+                        actor.getEmail(), updated.getAccountNumber(), interest, updated.getBalance(), tx.getReferenceCode()));
 
         return AccountResponse.from(updated);
     }
@@ -280,16 +298,18 @@ public class BankService {
     // ==================== QUERIES, SUMMARY & FILE EXPORTS ====================
 
     @Transactional(readOnly = true)
-    public List<TransactionResponse> getAllTransactions() {
-        return transactionRepository.findAllByOrderByTimestampDesc()
-                .stream()
-                .map(TransactionResponse::from)
-                .toList();
+    public List<TransactionResponse> getTransactionsForUser(AppUser actor) {
+        List<Transaction> list = isAdmin(actor)
+                ? transactionRepository.findAllByOrderByTimestampDesc()
+                : transactionRepository.findByAccountEmailIgnoreCaseOrderByTimestampDesc(actor.getEmail());
+
+        return list.stream().map(TransactionResponse::from).toList();
     }
 
     @Transactional(readOnly = true)
-    public List<TransactionResponse> getTransactionsForAccount(Long accountId) {
-        findAccountOrThrow(accountId);
+    public List<TransactionResponse> getTransactionsForAccount(Long accountId, AppUser actor) {
+        BankAccount account = findAccountOrThrow(accountId);
+        ensureCanAccess(account, actor);
         return transactionRepository.findByAccountIdOrderByTimestampDesc(accountId)
                 .stream()
                 .map(TransactionResponse::from)
@@ -297,8 +317,11 @@ public class BankService {
     }
 
     @Transactional(readOnly = true)
-    public DashboardSummaryResponse getDashboardSummary() {
-        List<BankAccount> accounts = accountRepository.findAll();
+    public DashboardSummaryResponse getDashboardSummaryForUser(AppUser actor) {
+        List<BankAccount> accounts = isAdmin(actor)
+                ? accountRepository.findAll()
+                : accountRepository.findByEmailIgnoreCaseOrderByCreatedAtDesc(actor.getEmail());
+
         long active = accounts.stream().filter(a -> a.getStatus() == AccountStatus.ACTIVE).count();
         long savings = accounts.stream().filter(a -> a.getAccountType() == AccountType.SAVINGS).count();
         long current = accounts.stream().filter(a -> a.getAccountType() == AccountType.CURRENT).count();
@@ -307,28 +330,53 @@ public class BankService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add)
                 .setScale(2, RoundingMode.HALF_UP);
 
+        long txCount = isAdmin(actor)
+                ? transactionRepository.count()
+                : transactionRepository.countByAccountEmailIgnoreCase(actor.getEmail());
+
         return new DashboardSummaryResponse(
                 accounts.size(),
                 active,
                 savings,
                 current,
                 totalBalance,
-                transactionRepository.count()
+                txCount
         );
     }
 
     @Transactional(readOnly = true)
-    public byte[] exportStatement(Long accountId, String format) {
+    public byte[] exportStatementForUser(Long accountId, String format, AppUser actor) {
         BankAccount account = findAccountOrThrow(accountId);
+        ensureCanAccess(account, actor);
         List<Transaction> transactions = transactionRepository.findByAccountIdOrderByTimestampDesc(accountId);
         return fileHandlingService.generateAccountStatement(account, transactions, format);
     }
 
-    public List<String> getAuditLogs(int limit) {
+    public List<String> getAuditLogsForUser(int limit, AppUser actor) {
+        requireAdmin(actor, "Only administrators can view system audit logs.");
         return fileHandlingService.readRecentAuditLogs(limit);
     }
 
-    // ==================== HELPERS ====================
+    // ==================== AUTHORIZATION & HELPERS ====================
+
+    private boolean isAdmin(AppUser actor) {
+        return actor == null || actor.getRole() == Role.ADMIN;
+    }
+
+    private void requireAdmin(AppUser actor, String message) {
+        if (!isAdmin(actor)) {
+            throw new ForbiddenAccessException(message);
+        }
+    }
+
+    private void ensureCanAccess(BankAccount account, AppUser actor) {
+        if (isAdmin(actor)) {
+            return;
+        }
+        if (!account.getEmail().equalsIgnoreCase(actor.getEmail())) {
+            throw new ForbiddenAccessException("You do not have permission to access account " + account.getAccountNumber() + ".");
+        }
+    }
 
     private BankAccount findAccountOrThrow(Long id) {
         return accountRepository.findById(id)

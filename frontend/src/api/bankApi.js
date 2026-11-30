@@ -5,13 +5,31 @@ const API_BASE = rawBase
     : `${rawBase}/api`
   : '/api';
 
+const TOKEN_KEY = 'dattapara_bank_token';
+
+export function getStoredToken() {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function setStoredToken(token) {
+  localStorage.setItem(TOKEN_KEY, token);
+}
+
+export function clearStoredToken() {
+  localStorage.removeItem(TOKEN_KEY);
+}
+
 async function request(endpoint, options = {}) {
+  const token = getStoredToken();
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(options.headers || {}),
+  };
+
   const response = await fetch(`${API_BASE}${endpoint}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
-    },
     ...options,
+    headers,
   });
 
   if (!response.ok) {
@@ -38,9 +56,29 @@ async function request(endpoint, options = {}) {
 }
 
 export const bankApi = {
+  // Auth
+  login: (payload) =>
+    request('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  register: (payload) =>
+    request('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  me: () => request('/auth/me'),
+
+  getUsers: () => request('/auth/users'),
+
+  // Accounts
   getSummary: () => request('/accounts/summary'),
 
   getAccounts: () => request('/accounts'),
+
+  getRecipients: () => request('/accounts/recipients'),
 
   createAccount: (payload) =>
     request('/accounts', {
@@ -64,6 +102,7 @@ export const bankApi = {
       method: 'POST',
     }),
 
+  // Transactions
   getAllTransactions: () => request('/transactions'),
 
   getAccountTransactions: (id) => request(`/accounts/${id}/transactions`),
@@ -86,11 +125,16 @@ export const bankApi = {
       body: JSON.stringify(payload),
     }),
 
+  // Admin Logs & Statements
   getAuditLogs: (limit = 60) => request(`/accounts/audit-logs?limit=${limit}`),
 
   downloadStatement: async (accountId, accountNumber, format = 'txt') => {
+    const token = getStoredToken();
     const response = await fetch(
-      `${API_BASE}/accounts/${accountId}/statement?format=${format}`
+      `${API_BASE}/accounts/${accountId}/statement?format=${format}`,
+      {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      }
     );
     if (!response.ok) {
       throw new Error('Failed to export account statement.');

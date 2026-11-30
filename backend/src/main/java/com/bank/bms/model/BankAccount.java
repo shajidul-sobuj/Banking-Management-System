@@ -32,7 +32,7 @@ public abstract class BankAccount implements Transactable {
     @Column(name = "holder_name", nullable = false, length = 100)
     private String holderName;
 
-    @Column(nullable = false, unique = true, length = 120)
+    @Column(nullable = false, length = 120)
     private String email;
 
     @Column(nullable = false, length = 25)

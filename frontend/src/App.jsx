@@ -1,5 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { bankApi } from './api/bankApi';
+import {
+  bankApi,
+  clearStoredToken,
+  getStoredToken,
+  setStoredToken,
+} from './api/bankApi';
+import AuthPage from './components/AuthPage';
 import Navbar from './components/Navbar';
 import DashboardStats from './components/DashboardStats';
 import AccountList from './components/AccountList';
@@ -9,12 +15,16 @@ import TransactionHistory from './components/TransactionHistory';
 import AuditLogViewer from './components/AuditLogViewer';
 
 export default function App() {
+  const [user, setUser] = useState(null);
+  const [authChecking, setAuthChecking] = useState(true);
+
   const [activeTab, setActiveTab] = useState('accounts');
   const [summary, setSummary] = useState(null);
   const [accounts, setAccounts] = useState([]);
+  const [recipients, setRecipients] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [auditData, setAuditData] = useState({ file: 'storage/logs/bank-audit.log', entries: [] });
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState(null);
@@ -26,36 +36,124 @@ export default function App() {
     setAlert({ type, title, message });
   };
 
-  const handleApiError = (err) => {
-    showAlert('error', err.errorTitle || 'Operation Failed', err.message);
-  };
-
-  const refreshAll = useCallback(async () => {
-    try {
-      const [sumData, accData, txData, logData] = await Promise.all([
-        bankApi.getSummary(),
-        bankApi.getAccounts(),
-        bankApi.getAllTransactions(),
-        bankApi.getAuditLogs(60),
-      ]);
-      setSummary(sumData);
-      setAccounts(accData);
-      setTransactions(txData);
-      setAuditData(logData);
-    } catch (err) {
-      showAlert(
-        'error',
-        'Backend Connection Error',
-        'Could not reach the Spring Boot API. Make sure the backend server is running (on Render free tier, wait ~30 seconds for cold start and refresh).'
-      );
-    } finally {
-      setLoading(false);
-    }
+  const handleLogout = useCallback(() => {
+    clearStoredToken();
+    setUser(null);
+    setSummary(null);
+    setAccounts([]);
+    setRecipients([]);
+    setTransactions([]);
+    setAuditData({ file: 'storage/logs/bank-audit.log', entries: [] });
+    setActiveTab('accounts');
+    setAlert(null);
   }, []);
 
+  const handleApiError = useCallback(
+    (err) => {
+      if (err.status === 401) {
+        handleLogout();
+        showAlert('error', 'Session Expired', err.message || 'Please sign in again.');
+        return;
+      }
+      showAlert('error', err.errorTitle || 'Operation Failed', err.message);
+    },
+    [handleLogout]
+  );
+
+  const refreshAll = useCallback(
+    async (activeUser) => {
+      const targetUser = activeUser || user;
+      if (!targetUser) return;
+
+      setLoading(true);
+      try {
+        const isAdmin = targetUser.role === 'ADMIN';
+        const requests = [
+          bankApi.getSummary(),
+          bankApi.getAccounts(),
+          bankApi.getRecipients(),
+          bankApi.getAllTransactions(),
+        ];
+        if (isAdmin) {
+          requests.push(bankApi.getAuditLogs(60));
+        }
+
+        const results = await Promise.all(requests);
+        setSummary(results[0]);
+        setAccounts(results[1]);
+        setRecipients(results[2]);
+        setTransactions(results[3]);
+        if (isAdmin && results[4]) {
+          setAuditData(results[4]);
+        }
+      } catch (err) {
+        if (err.status === 401) {
+          handleApiError(err);
+        } else {
+          showAlert(
+            'error',
+            'Backend Connection Error',
+            'Could not reach the Dattapara Bank server. If hosted on Render free tier, wait ~30 seconds for wake-up and refresh.'
+          );
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    [user, handleApiError]
+  );
+
+  // Restore existing session on initial page load
   useEffect(() => {
-    refreshAll();
-  }, [refreshAll]);
+    const token = getStoredToken();
+    if (!token) {
+      setAuthChecking(false);
+      return;
+    }
+
+    bankApi
+      .me()
+      .then((meUser) => {
+        setUser(meUser);
+        refreshAll(meUser);
+      })
+      .catch(() => {
+        clearStoredToken();
+      })
+      .finally(() => {
+        setAuthChecking(false);
+      });
+  }, []);
+
+  const handleLogin = async (credentials) => {
+    try {
+      const res = await bankApi.login(credentials);
+      setStoredToken(res.token);
+      setUser(res.user);
+      setActiveTab('accounts');
+      setAlert(null);
+      await refreshAll(res.user);
+    } catch (err) {
+      showAlert('error', err.errorTitle || 'Sign In Failed', err.message);
+    }
+  };
+
+  const handleRegister = async (payload) => {
+    try {
+      const res = await bankApi.register(payload);
+      setStoredToken(res.token);
+      setUser(res.user);
+      setActiveTab('accounts');
+      showAlert(
+        'success',
+        'Welcome to Dattapara Bank',
+        `Account created for ${res.user.fullName}. You are now signed in.`
+      );
+      await refreshAll(res.user);
+    } catch (err) {
+      showAlert('error', err.errorTitle || 'Registration Failed', err.message);
+    }
+  };
 
   const handleOpenCreate = () => {
     setEditingAccount(null);
@@ -128,9 +226,11 @@ export default function App() {
       showAlert(
         'success',
         'Statement Exported',
-        `Downloaded ${format.toUpperCase()} statement for ${account.accountNumber} (also archived on server).`
+        `Downloaded ${format.toUpperCase()} statement for ${account.accountNumber}.`
       );
-      await refreshAll();
+      if (user?.role === 'ADMIN') {
+        await refreshAll();
+      }
     } catch (err) {
       handleApiError(err);
     }
@@ -185,9 +285,37 @@ export default function App() {
     setActiveTab('transactions');
   };
 
+  if (authChecking) {
+    return (
+      <div className="auth-page">
+        <div className="empty-state" style={{ color: '#ffffff' }}>
+          Loading Dattapara Bank...
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <AuthPage
+        onLogin={handleLogin}
+        onRegister={handleRegister}
+        alert={alert}
+        onClearAlert={() => setAlert(null)}
+      />
+    );
+  }
+
+  const isAdmin = user.role === 'ADMIN';
+
   return (
     <div>
-      <Navbar activeTab={activeTab} onTabChange={setActiveTab} />
+      <Navbar
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        user={user}
+        onLogout={handleLogout}
+      />
 
       <main className="container">
         {alert && (
@@ -213,6 +341,7 @@ export default function App() {
           <AccountList
             accounts={accounts}
             loading={loading}
+            isAdmin={isAdmin}
             onCreateClick={handleOpenCreate}
             onEditClick={handleOpenEdit}
             onDeleteClick={handleDeleteAccount}
@@ -225,6 +354,7 @@ export default function App() {
         {activeTab === 'transactions' && (
           <TransactionPanel
             accounts={accounts}
+            recipients={recipients}
             preselectedAccount={preselectedAccount}
             onDeposit={handleDeposit}
             onWithdraw={handleWithdraw}
@@ -240,14 +370,15 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'logs' && (
-          <AuditLogViewer auditData={auditData} onRefresh={refreshAll} />
+        {isAdmin && activeTab === 'logs' && (
+          <AuditLogViewer auditData={auditData} onRefresh={() => refreshAll()} />
         )}
       </main>
 
       <AccountModal
         open={modalOpen}
         editingAccount={editingAccount}
+        currentUser={user}
         onClose={() => setModalOpen(false)}
         onSubmit={handleModalSubmit}
       />

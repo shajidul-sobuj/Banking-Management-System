@@ -9,6 +9,7 @@ function formatMoney(value) {
 
 export default function TransactionPanel({
   accounts,
+  recipients,
   preselectedAccount,
   onDeposit,
   onWithdraw,
@@ -21,17 +22,21 @@ export default function TransactionPanel({
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  const destinationList = recipients?.length ? recipients : accounts;
+
   useEffect(() => {
     if (preselectedAccount) {
       setAccountNumber(preselectedAccount);
     } else if (accounts.length > 0 && !accountNumber) {
       setAccountNumber(accounts[0].accountNumber);
     }
-    if (accounts.length > 1 && !toAccountNumber) {
-      const other = accounts.find((a) => a.accountNumber !== (preselectedAccount || accounts[0]?.accountNumber));
+    if (destinationList.length > 0 && !toAccountNumber) {
+      const other = destinationList.find(
+        (a) => a.accountNumber !== (preselectedAccount || accounts[0]?.accountNumber)
+      );
       if (other) setToAccountNumber(other.accountNumber);
     }
-  }, [accounts, preselectedAccount]);
+  }, [accounts, destinationList, preselectedAccount]);
 
   const selectedAccountObj = accounts.find((a) => a.accountNumber === accountNumber);
 
@@ -128,12 +133,14 @@ export default function TransactionPanel({
                   value={toAccountNumber}
                   onChange={(e) => setToAccountNumber(e.target.value)}
                 >
-                  <option value="">-- Select Destination Account --</option>
-                  {accounts.map((acc) => (
-                    <option key={acc.id} value={acc.accountNumber}>
-                      {acc.accountNumber} — {acc.holderName} ({acc.accountType})
-                    </option>
-                  ))}
+                  <option value="">-- Select Recipient Account --</option>
+                  {destinationList
+                    .filter((acc) => acc.accountNumber !== accountNumber)
+                    .map((acc) => (
+                      <option key={acc.accountNumber} value={acc.accountNumber}>
+                        {acc.accountNumber} — {acc.holderName} ({acc.accountType})
+                      </option>
+                    ))}
                 </select>
               </div>
             )}

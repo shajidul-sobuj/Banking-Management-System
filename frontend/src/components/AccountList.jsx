@@ -10,6 +10,7 @@ function formatMoney(value) {
 export default function AccountList({
   accounts,
   loading,
+  isAdmin,
   onCreateClick,
   onEditClick,
   onDeleteClick,
@@ -37,20 +38,26 @@ export default function AccountList({
     <section className="card">
       <div className="card-header">
         <div>
-          <h2 className="card-title">Bank Accounts Directory</h2>
+          <h2 className="card-title">
+            {isAdmin ? 'Bank Accounts Directory' : 'My Bank Accounts'}
+          </h2>
           <p className="card-subtitle">
-            Manage Savings &amp; Current accounts — Create, Read, Update, Delete, Apply Interest &amp; Export Statements
+            {isAdmin
+              ? 'Manage all Savings & Current accounts — Create, Update, Freeze, Credit Interest, Export & Delete'
+              : 'View your balances, open additional accounts, make transactions, and download statements'}
           </p>
         </div>
 
         <div className="toolbar">
-          <input
-            type="text"
-            className="input"
-            placeholder="Search name, email, or acc #..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+          {isAdmin && (
+            <input
+              type="text"
+              className="input"
+              placeholder="Search name, email, or acc #..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          )}
           <select
             className="select"
             value={typeFilter}
@@ -62,7 +69,7 @@ export default function AccountList({
             <option value="CURRENT">Current</option>
           </select>
           <button type="button" className="btn btn-primary" onClick={onCreateClick}>
-            + New Account
+            + {isAdmin ? 'New Account' : 'Open Account'}
           </button>
         </div>
       </div>
@@ -72,7 +79,7 @@ export default function AccountList({
           <div className="empty-state">Loading accounts...</div>
         ) : filtered.length === 0 ? (
           <div className="empty-state">
-            No bank accounts match your filter. Click <strong>+ New Account</strong> to create one.
+            No bank accounts found. Click <strong>+ {isAdmin ? 'New Account' : 'Open Account'}</strong> to get started.
           </div>
         ) : (
           <table>
@@ -152,7 +159,7 @@ export default function AccountList({
                       >
                         Edit
                       </button>
-                      {acc.accountType === 'SAVINGS' && (
+                      {isAdmin && acc.accountType === 'SAVINGS' && (
                         <button
                           type="button"
                           className="btn btn-secondary btn-sm"
@@ -180,13 +187,15 @@ export default function AccountList({
                       >
                         CSV
                       </button>
-                      <button
-                        type="button"
-                        className="btn btn-danger-outline btn-sm"
-                        onClick={() => onDeleteClick(acc)}
-                      >
-                        Delete
-                      </button>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          className="btn btn-danger-outline btn-sm"
+                          onClick={() => onDeleteClick(acc)}
+                        >
+                          Delete
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>

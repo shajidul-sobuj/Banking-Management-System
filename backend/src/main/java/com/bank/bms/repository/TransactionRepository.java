@@ -12,4 +12,8 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
     List<Transaction> findByAccountIdOrderByTimestampDesc(Long accountId);
 
     List<Transaction> findAllByOrderByTimestampDesc();
+
+    List<Transaction> findByAccountEmailIgnoreCaseOrderByTimestampDesc(String email);
+
+    long countByAccountEmailIgnoreCase(String email);
 }

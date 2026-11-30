@@ -1,13 +1,21 @@
 import React from 'react';
 
-const TABS = [
-  { id: 'accounts', label: 'Accounts' },
-  { id: 'transactions', label: 'Deposit / Withdraw / Transfer' },
-  { id: 'history', label: 'Transaction History' },
-  { id: 'logs', label: 'Audit Logs' },
-];
+export default function Navbar({ activeTab, onTabChange, user, onLogout }) {
+  const isAdmin = user?.role === 'ADMIN';
 
-export default function Navbar({ activeTab, onTabChange }) {
+  const tabs = isAdmin
+    ? [
+        { id: 'accounts', label: 'Accounts' },
+        { id: 'transactions', label: 'Deposit / Withdraw / Transfer' },
+        { id: 'history', label: 'Transaction History' },
+        { id: 'logs', label: 'Audit Logs' },
+      ]
+    : [
+        { id: 'accounts', label: 'My Accounts' },
+        { id: 'transactions', label: 'Deposit / Withdraw / Transfer' },
+        { id: 'history', label: 'My Transactions' },
+      ];
+
   return (
     <header className="navbar">
       <div className="navbar-inner">
@@ -20,7 +28,7 @@ export default function Navbar({ activeTab, onTabChange }) {
         </div>
 
         <nav className="nav-tabs" aria-label="Main navigation">
-          {TABS.map((tab) => (
+          {tabs.map((tab) => (
             <button
               key={tab.id}
               type="button"
@@ -31,6 +39,18 @@ export default function Navbar({ activeTab, onTabChange }) {
             </button>
           ))}
         </nav>
+
+        <div className="user-menu">
+          <div className="user-info">
+            <span className="user-name">{user?.fullName}</span>
+            <span className={`role-pill ${isAdmin ? 'role-admin' : 'role-user'}`}>
+              {isAdmin ? 'ADMIN' : 'CUSTOMER'}
+            </span>
+          </div>
+          <button type="button" className="btn-logout" onClick={onLogout}>
+            Logout
+          </button>
+        </div>
       </div>
     </header>
   );

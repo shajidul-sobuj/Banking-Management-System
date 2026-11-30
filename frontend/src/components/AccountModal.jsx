@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 
-export default function AccountModal({ open, editingAccount, onClose, onSubmit }) {
+export default function AccountModal({ open, editingAccount, currentUser, onClose, onSubmit }) {
   const isEditing = Boolean(editingAccount);
+  const isAdmin = currentUser?.role === 'ADMIN';
 
   const [form, setForm] = useState({
     holderName: '',
@@ -25,15 +26,15 @@ export default function AccountModal({ open, editingAccount, onClose, onSubmit }
       });
     } else {
       setForm({
-        holderName: '',
-        email: '',
-        phone: '',
+        holderName: isAdmin ? '' : currentUser?.fullName || '',
+        email: isAdmin ? '' : currentUser?.email || '',
+        phone: isAdmin ? '' : currentUser?.phone || '',
         accountType: 'SAVINGS',
         initialDeposit: '1000',
         status: 'ACTIVE',
       });
     }
-  }, [editingAccount, open]);
+  }, [editingAccount, open, isAdmin, currentUser]);
 
   if (!open) return null;
 
@@ -105,6 +106,7 @@ export default function AccountModal({ open, editingAccount, onClose, onSubmit }
                   type="email"
                   className="input"
                   required
+                  disabled={!isAdmin}
                   placeholder="name@example.com"
                   value={form.email}
                   onChange={handleChange}
@@ -160,7 +162,7 @@ export default function AccountModal({ open, editingAccount, onClose, onSubmit }
                     </span>
                   </div>
                 </>
-              ) : (
+              ) : isAdmin ? (
                 <div className="form-group full">
                   <label htmlFor="status">Account Status</label>
                   <select
@@ -178,7 +180,7 @@ export default function AccountModal({ open, editingAccount, onClose, onSubmit }
                     Frozen or closed accounts cannot perform deposits, withdrawals, or transfers.
                   </span>
                 </div>
-              )}
+              ) : null}
             </div>
           </div>
 
