@@ -104,27 +104,4 @@ mvn test
 | `POST` | `/api/transactions/withdraw` | Withdraw funds (enforces Savings min balance or Current overdraft) |
 | `POST` | `/api/transactions/transfer` | Transfer funds atomically between two accounts |
 
----
-
-## Free Cloud Deployment (Render + Vercel)
-
-### Step 1: Deploy Backend on Render.com (Free Tier)
-1. Go to [render.com](https://render.com) → **New +** → **Web Service** (or **Blueprint** using `render.yaml`).
-2. Connect this GitHub repository: `shajidul-sobuj/Banking-Management-System`.
-3. Configure:
-   - **Root Directory:** `backend`
-   - **Runtime:** `Docker`
-   - **Instance Type:** `Free`
-   - **Health Check Path:** `/api/health`
-4. Click **Deploy Web Service** and copy your live backend URL (e.g., `https://nexusbank-backend.onrender.com`).
-
-### Step 2: Deploy Frontend on Vercel (Free Tier)
-1. Go to [vercel.com](https://vercel.com) → **Add New...** → **Project**.
-2. Import `shajidul-sobuj/Banking-Management-System`.
-3. Configure:
-   - **Root Directory:** `frontend`
-   - **Framework Preset:** `Vite`
-   - **Environment Variables:**
-     - Name: `VITE_API_URL`
-     - Value: `https://your-backend-name.onrender.com` *(paste your Render URL from Step 1)*
-4. Click **Deploy**! CORS for `https://*.vercel.app` is already pre-configured in `CorsConfig.java`.
+---https://*.vercel.app` is already pre-configured in `CorsConfig.java`.
