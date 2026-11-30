@@ -76,15 +76,13 @@ mvn test
 
 ---
 
-## Demo Login Credentials
+## Default Admin Account
 
 | Role | Email | Password | Access |
 | :--- | :--- | :--- | :--- |
-| **Admin** | `admin@dattaparabank.com` | `admin123` | Full bank management (all accounts, freeze/delete, credit interest, audit logs) |
-| **Customer** | `tanvir.ahmed@example.com` | `user123` | Personal accounts, deposit, withdraw, transfer, statement export |
-| **Customer** | `nusrat.jahan@example.com` | `user123` | Personal Current account with overdraft |
+| **Admin** | `admin@dbplc.com` | `admin123` | Full bank management (all accounts, freeze/delete, credit interest, audit logs) |
 
-*(New customers can also sign up directly via the **Register Customer** tab.)*
+*(Customers can register directly via the **Sign Up** tab on the Login page.)*
 
 ---
 

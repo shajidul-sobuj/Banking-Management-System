@@ -42,11 +42,6 @@ export default function AuthPage({ onLogin, onRegister, alert, onClearAlert }) {
     }
   };
 
-  const fillDemo = (email, password) => {
-    setMode('login');
-    setLoginForm({ email, password });
-  };
-
   return (
     <div className="auth-page">
       <div className="auth-shell">
@@ -127,74 +122,48 @@ export default function AuthPage({ onLogin, onRegister, alert, onClearAlert }) {
           </div>
 
           {mode === 'login' ? (
-            <>
-              <form onSubmit={handleLoginSubmit} className="form-grid">
-                <div className="form-group full">
-                  <label htmlFor="loginEmail">Email Address</label>
+            <form onSubmit={handleLoginSubmit} className="form-grid">
+              <div className="form-group full">
+                <label htmlFor="loginEmail">Email Address</label>
+                <input
+                  id="loginEmail"
+                  type="email"
+                  className="input"
+                  required
+                  placeholder="you@example.com"
+                  value={loginForm.email}
+                  onChange={(e) => setLoginForm((p) => ({ ...p, email: e.target.value }))}
+                />
+              </div>
+
+              <div className="form-group full">
+                <label htmlFor="loginPassword">Password</label>
+                <div className="input-wrap">
                   <input
-                    id="loginEmail"
-                    type="email"
+                    id="loginPassword"
+                    type={showPass ? 'text' : 'password'}
                     className="input"
                     required
-                    placeholder="you@example.com"
-                    value={loginForm.email}
-                    onChange={(e) => setLoginForm((p) => ({ ...p, email: e.target.value }))}
+                    placeholder="Enter your password"
+                    value={loginForm.password}
+                    onChange={(e) => setLoginForm((p) => ({ ...p, password: e.target.value }))}
                   />
-                </div>
-
-                <div className="form-group full">
-                  <label htmlFor="loginPassword">Password</label>
-                  <div className="input-wrap">
-                    <input
-                      id="loginPassword"
-                      type={showPass ? 'text' : 'password'}
-                      className="input"
-                      required
-                      placeholder="Enter your password"
-                      value={loginForm.password}
-                      onChange={(e) => setLoginForm((p) => ({ ...p, password: e.target.value }))}
-                    />
-                    <button
-                      type="button"
-                      className="input-toggle"
-                      onClick={() => setShowPass((v) => !v)}
-                    >
-                      {showPass ? 'Hide' : 'Show'}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="form-group full">
-                  <button type="submit" className="btn btn-primary" disabled={submitting}>
-                    {submitting ? 'Signing In...' : 'Login to Dattapara Bank'}
-                  </button>
-                </div>
-              </form>
-
-              <div className="demo-box">
-                <div className="demo-title">Quick Demo Credentials</div>
-                <div className="demo-grid">
                   <button
                     type="button"
-                    className="demo-btn"
-                    onClick={() => fillDemo('admin@dattaparabank.com', 'admin123')}
+                    className="input-toggle"
+                    onClick={() => setShowPass((v) => !v)}
                   >
-                    <strong>Admin Portal</strong>
-                    <span className="mono">admin@dattaparabank.com</span>
-                    <span className="mono">Pass: admin123</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="demo-btn"
-                    onClick={() => fillDemo('tanvir.ahmed@example.com', 'user123')}
-                  >
-                    <strong>Customer Portal</strong>
-                    <span className="mono">tanvir.ahmed@example.com</span>
-                    <span className="mono">Pass: user123</span>
+                    {showPass ? 'Hide' : 'Show'}
                   </button>
                 </div>
               </div>
-            </>
+
+              <div className="form-group full">
+                <button type="submit" className="btn btn-primary" disabled={submitting}>
+                  {submitting ? 'Signing In...' : 'Login to Dattapara Bank'}
+                </button>
+              </div>
+            </form>
           ) : (
             <form onSubmit={handleRegisterSubmit} className="form-grid">
               <div className="form-group full">
