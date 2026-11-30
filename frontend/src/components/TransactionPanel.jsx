@@ -1,0 +1,249 @@
+import React, { useEffect, useState } from 'react';
+
+function formatMoney(value) {
+  return new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(Number(value ?? 0));
+}
+
+export default function TransactionPanel({
+  accounts,
+  preselectedAccount,
+  onDeposit,
+  onWithdraw,
+  onTransfer,
+}) {
+  const [mode, setMode] = useState('deposit');
+  const [accountNumber, setAccountNumber] = useState('');
+  const [toAccountNumber, setToAccountNumber] = useState('');
+  const [amount, setAmount] = useState('');
+  const [description, setDescription] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (preselectedAccount) {
+      setAccountNumber(preselectedAccount);
+    } else if (accounts.length > 0 && !accountNumber) {
+      setAccountNumber(accounts[0].accountNumber);
+    }
+    if (accounts.length > 1 && !toAccountNumber) {
+      const other = accounts.find((a) => a.accountNumber !== (preselectedAccount || accounts[0]?.accountNumber));
+      if (other) setToAccountNumber(other.accountNumber);
+    }
+  }, [accounts, preselectedAccount]);
+
+  const selectedAccountObj = accounts.find((a) => a.accountNumber === accountNumber);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      const numericAmount = Number(amount);
+      if (mode === 'deposit') {
+        await onDeposit({ accountNumber, amount: numericAmount, description });
+      } else if (mode === 'withdraw') {
+        await onWithdraw({ accountNumber, amount: numericAmount, description });
+      } else {
+        await onTransfer({
+          fromAccountNumber: accountNumber,
+          toAccountNumber,
+          amount: numericAmount,
+          description,
+        });
+      }
+      setAmount('');
+      setDescription('');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="tx-layout">
+      <section className="card">
+        <div className="card-header">
+          <div>
+            <h2 className="card-title">Perform Banking Transaction</h2>
+            <p className="card-subtitle">
+              Real-time Deposit, Withdrawal, and Inter-Account Fund Transfer
+            </p>
+          </div>
+        </div>
+
+        <div className="card-body">
+          <div className="segmented" role="tablist">
+            <button
+              type="button"
+              className={mode === 'deposit' ? 'active' : ''}
+              onClick={() => setMode('deposit')}
+            >
+              Deposit
+            </button>
+            <button
+              type="button"
+              className={mode === 'withdraw' ? 'active' : ''}
+              onClick={() => setMode('withdraw')}
+            >
+              Withdraw
+            </button>
+            <button
+              type="button"
+              className={mode === 'transfer' ? 'active' : ''}
+              onClick={() => setMode('transfer')}
+            >
+              Transfer
+            </button>
+          </div>
+
+          <form onSubmit={handleSubmit} className="form-grid">
+            <div className="form-group full">
+              <label htmlFor="srcAcc">
+                {mode === 'transfer' ? 'Source Account (From)' : 'Target Account'}
+              </label>
+              <select
+                id="srcAcc"
+                className="select"
+                required
+                value={accountNumber}
+                onChange={(e) => setAccountNumber(e.target.value)}
+              >
+                <option value="">-- Select Account --</option>
+                {accounts.map((acc) => (
+                  <option key={acc.id} value={acc.accountNumber}>
+                    {acc.accountNumber} — {acc.holderName} ({acc.accountType} | BDT{' '}
+                    {formatMoney(acc.balance)}) [{acc.status}]
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {mode === 'transfer' && (
+              <div className="form-group full">
+                <label htmlFor="destAcc">Destination Account (To)</label>
+                <select
+                  id="destAcc"
+                  className="select"
+                  required
+                  value={toAccountNumber}
+                  onChange={(e) => setToAccountNumber(e.target.value)}
+                >
+                  <option value="">-- Select Destination Account --</option>
+                  {accounts.map((acc) => (
+                    <option key={acc.id} value={acc.accountNumber}>
+                      {acc.accountNumber} — {acc.holderName} ({acc.accountType})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div className="form-group">
+              <label htmlFor="txAmount">Amount (BDT)</label>
+              <input
+                id="txAmount"
+                type="number"
+                step="0.01"
+                min="0.01"
+                required
+                className="input"
+                placeholder="e.g., 2500.00"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="txDesc">Description / Reference Note</label>
+              <input
+                id="txDesc"
+                type="text"
+                className="input"
+                placeholder="Optional note (e.g., Tuition fee)"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </div>
+
+            <div className="form-group full">
+              <button
+                type="submit"
+                className={`btn ${mode === 'deposit' ? 'btn-success' : 'btn-primary'}`}
+                disabled={submitting || accounts.length === 0}
+              >
+                {submitting
+                  ? 'Processing...'
+                  : mode === 'deposit'
+                  ? 'Confirm Deposit'
+                  : mode === 'withdraw'
+                  ? 'Confirm Withdrawal'
+                  : 'Execute Transfer'}
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <aside className="card">
+        <div className="card-header">
+          <div>
+            <h3 className="card-title">Selected Account Rules</h3>
+            <p className="card-subtitle">Polymorphic OOP behavior &amp; Exception guards</p>
+          </div>
+        </div>
+        <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {selectedAccountObj ? (
+            <div className="info-box">
+              <h4>
+                {selectedAccountObj.holderName} ({selectedAccountObj.accountNumber})
+              </h4>
+              <ul>
+                <li>
+                  <strong>Class:</strong>{' '}
+                  <code>
+                    {selectedAccountObj.accountType === 'SAVINGS'
+                      ? 'SavingsAccount'
+                      : 'CurrentAccount'}
+                  </code>
+                </li>
+                <li>
+                  <strong>Current Balance:</strong> BDT {formatMoney(selectedAccountObj.balance)}
+                </li>
+                <li>
+                  <strong>Max Withdrawable:</strong> BDT{' '}
+                  {formatMoney(selectedAccountObj.availableWithdrawalLimit)}
+                </li>
+                <li>
+                  <strong>Policy:</strong> {selectedAccountObj.policyDescription}
+                </li>
+                <li>
+                  <strong>Status:</strong> {selectedAccountObj.status}
+                </li>
+              </ul>
+            </div>
+          ) : (
+            <div className="info-box">Select an account to inspect its OOP policy limits.</div>
+          )}
+
+          <div className="info-box">
+            <h4>Try Triggering Backend Exception Handling</h4>
+            <ul>
+              <li>
+                Withdraw past the <strong>BDT 500 minimum balance</strong> on a Savings account to see{' '}
+                <code>InsufficientBalanceException</code>.
+              </li>
+              <li>
+                Withdraw into negative balance (up to <strong>-BDT 10,000</strong>) on a Current
+                account to see polymorphic overdraft working.
+              </li>
+              <li>
+                Edit an account to <strong>FROZEN</strong> and attempt a deposit to trigger{' '}
+                <code>AccountFrozenException</code>.
+              </li>
+            </ul>
+          </div>
+        </div>
+      </aside>
+    </div>
+  );
+}
