@@ -46,7 +46,7 @@ export default function App() {
       showAlert(
         'error',
         'Backend Connection Error',
-        'Could not reach the Spring Boot API on port 8080. Make sure the backend server is running.'
+        'Could not reach the Spring Boot API. Make sure the backend server is running (on Render free tier, wait ~30 seconds for cold start and refresh).'
       );
     } finally {
       setLoading(false);
